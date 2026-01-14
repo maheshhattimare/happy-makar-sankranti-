@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sankranti.js</title>
+    <style>
+        /* --- CSS: The Look and Feel --- */
+        :root {
+            --bg: #0d1117;
+            --term-header: #161b22;
+            --text-main: #c9d1d9;
+            --accent: #58a6ff; /* Blue */
+            --success: #2ea043; /* Green */
+            --gold: #f1e05a; /* Tilgul Yellow */
+            --danger: #f85149; /* Error Red */
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Consolas', 'Monaco', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        /* The Terminal Window */
+        .terminal {
+            width: 90%;
+            max-width: 650px;
+            background: #010409;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+            overflow: hidden;
+            position: relative;
+            z-index: 10;
+        }
+
+        .terminal-header {
+            background: var(--term-header);
+            padding: 10px 15px;
+            border-bottom: 1px solid #30363d;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot { width: 12px; height: 12px; border-radius: 50%; }
+        .red { background: #ff5f56; } 
+        .yellow { background: #ffbd2e; } 
+        .green { background: #27c93f; }
+        .title { margin-left: 10px; font-size: 0.8rem; color: #8b949e; }
+
+        .terminal-body {
+            padding: 20px;
+            height: 300px;
+            overflow-y: auto;
+            font-size: 1rem;
+            line-height: 1.5;
+        }
+
+        /* Text Colors */
+        .cmd { color: var(--accent); }
+        .log { color: #8b949e; }
+        .success { color: var(--success); font-weight: bold; }
+        .highlight { color: var(--gold); }
+        .cursor { 
+            display: inline-block; 
+            width: 8px; height: 16px; 
+            background: var(--text-main); 
+            animation: blink 1s infinite; 
+        }
+
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* The "Popup" Card (Hidden by default) */
+        .wish-card {
+            display: none; /* Hidden initially */
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            width: 100%;
+            z-index: 20;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        h1 {
+            font-size: 3rem;
+            margin: 10px 0;
+            text-shadow: 0 0 20px var(--gold);
+            color: #fff;
+        }
+
+        .btn {
+            background: var(--success);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            margin-top: 20px;
+            box-shadow: 0 5px 15px rgba(46, 160, 67, 0.4);
+            transition: transform 0.2s;
+        }
+        .btn:hover { transform: scale(1.05); }
+
+        /* Kites */
+        .kite {
+            position: absolute;
+            width: 60px; height: 60px;
+            background: linear-gradient(135deg, #ff5f56, #ffbd2e);
+            transform: rotate(-45deg);
+            z-index: 5;
+            opacity: 0; /* Hidden initially */
+        }
+        .kite:after {
+            content: ''; position: absolute; bottom: -20px; right: -20px;
+            border-top: 15px solid #ffbd2e; border-left: 10px solid transparent; border-right: 10px solid transparent;
+            transform: rotate(-45deg);
+        }
+
+        /* Floating Animation */
+        .float { animation: floatUp 5s linear infinite; }
+        @keyframes floatUp {
+            0% { transform: translateY(110vh) rotate(-45deg); opacity: 1; }
+            100% { transform: translateY(-20vh) rotate(-25deg); opacity: 1; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="terminal" id="terminal">
+        <div class="terminal-header">
+            <div class="dot red"></div>
+            <div class="dot yellow"></div>
+            <div class="dot green"></div>
+            <span class="title">user@maharashtra:~</span>
+        </div>
+        <div class="terminal-body" id="console">
+            </div>
+    </div>
+
+    <div class="wish-card" id="wishCard">
+        <div style="font-size: 4rem;">🪁</div>
+        <h1>Happy Makar Sankranti!</h1>
+        <h2 class="highlight" id="finalName">Friend</h2>
+        <p style="color: #fff; font-size: 1.2rem;">"Tilgul ghya, god god bola"</p>
+        <button class="btn" onclick="burstConfetti()">Accept Sweetness</button>
+    </div>
+
+    <script>
+        // 1. Get the name from the URL (The "Hacker" Trick)
+        const urlParams = new URLSearchParams(window.location.search);
+        // If ?name=Rohan exists, use it. If not, use 'Friend'.
+        const userName = urlParams.get('name') || "Friend"; 
+        
+        document.getElementById('finalName').innerText = userName;
+
+        const consoleDiv = document.getElementById('console');
+        const terminal = document.getElementById('terminal');
+        const wishCard = document.getElementById('wishCard');
+
+        // The "Script" to type out
+        const lines = [
+            { text: "> Initializing festival protocols...", class: "log", delay: 500 },
+            { text: "> Detecting user IP location...", class: "log", delay: 800 },
+            { text: `> User Identified: [ ${userName} ]`, class: "success", delay: 1200 },
+            { text: "> Loading assets: 'tilgul.json', 'kite.css'...", class: "log", delay: 600 },
+            { text: "> Compiling relationships...", class: "log", delay: 800 },
+            { text: "> 0 conflicts found. 100% sweetness loaded.", class: "success", delay: 1000 },
+            { text: "> Executing git push origin happiness --force", class: "cmd", delay: 1200 },
+            { text: "Done.", class: "success", delay: 500 }
+        ];
+
+        let lineIndex = 0;
+
+        function typeLine() {
+            if (lineIndex < lines.length) {
+                const line = lines[lineIndex];
+                const p = document.createElement('div');
+                p.className = line.class;
+                p.innerHTML = line.text;
+                consoleDiv.appendChild(p);
+                consoleDiv.scrollTop = consoleDiv.scrollHeight; // Auto scroll
+                
+                lineIndex++;
+                setTimeout(typeLine, line.delay);
+            } else {
+                // Animation finished, hide terminal, show wish
+                setTimeout(() => {
+                    terminal.style.display = 'none';
+                    wishCard.style.display = 'block';
+                    startKites();
+                }, 1000);
+            }
+        }
+
+        // Start the typing after a brief pause
+        setTimeout(typeLine, 500);
+
+        // 2. Kites Animation Background
+        function startKites() {
+            setInterval(() => {
+                const kite = document.createElement('div');
+                kite.classList.add('kite', 'float');
+                kite.style.left = Math.random() * 100 + 'vw';
+                kite.style.animationDuration = (Math.random() * 3 + 4) + 's';
+                
+                // Random Colors
+                const hue = Math.floor(Math.random() * 360);
+                kite.style.background = `linear-gradient(135deg, hsl(${hue}, 70%, 50%), hsl(${hue}, 70%, 70%))`;
+                
+                document.body.appendChild(kite);
+                
+                // Clean up DOM
+                setTimeout(() => kite.remove(), 8000);
+            }, 800);
+        }
+
+        // 3. Button Click Effect (Simple JS Confetti)
+        function burstConfetti() {
+            alert(`🍬 Message from Dev:\n\n"May your life be bug-free and your code always compile!"\n\nHappy Makar Sankranti, ${userName}!`);
+        }
+
+    </script>
+</body>
+</html>
